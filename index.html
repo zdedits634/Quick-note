@@ -1,0 +1,567 @@
+<!DOCTYPE html>
+<html lang="bn">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
+<meta name="theme-color" content="#07090a">
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<meta name="mobile-web-app-capable" content="yes">
+<title>কুইক ভয়েস নোট</title>
+<meta name="claude:search" content="A dark, premium quick voice note app: tap one big glowing green button, speak in Bangla, and your words become text notes that save themselves. Frosted-glass writing card, large clear Bangla type, neon lime accents; AI can tidy a note into points and a to-do list or fix spelling, and notes sort into folders automatically.">
+<link rel="preload" href="UNBangla-Regular.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="UNBangla-Bold.woff2" as="font" type="font/woff2" crossorigin>
+<style>
+@font-face{font-family:"UNB";src:local("UN Bangla"),local("UNBangla"),local("UNBangla-Regular"),url(UNBangla-Regular.woff2) format("woff2");font-weight:400 500;font-display:swap}
+@font-face{font-family:"UNB";src:local("UNBangla Bold"),local("UNBangla-Bold"),url(UNBangla-Bold.woff2) format("woff2");font-weight:600 800;font-display:swap}
+:root{color-scheme:dark;--bg:#07090a;--glass:rgba(255,255,255,.055);--card:#101315;--card2:#15191b;--ink:#f4f6f3;--mute:#9aa29d;--dim:#6c736f;--line:rgba(255,255,255,.09);--neon:#a6f04a;--neon2:#7fdc2f;--teal:#194c47;--red:#ff6b5e;--f:"UNB","Hind Siliguri","Noto Sans Bengali",system-ui,sans-serif}
+*{box-sizing:border-box;min-width:0}
+html{background:var(--bg)}
+body{margin:0;min-height:100vh;background:radial-gradient(120% 60% at 100% -10%,rgba(25,76,71,.55),transparent 60%),radial-gradient(80% 40% at -10% 30%,rgba(127,220,47,.10),transparent 70%),var(--bg);color:var(--ink);font:400 19px/1.6 var(--f);overflow-x:clip;-webkit-tap-highlight-color:transparent}
+body::before{content:"";position:fixed;inset:0;pointer-events:none;opacity:.07;z-index:0;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E")}
+button,input,textarea{font:inherit;color:inherit}
+button{cursor:pointer;border:0;background:none;padding:0}
+:focus-visible{outline:2px solid var(--neon);outline-offset:3px}
+[hidden]{display:none!important}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+.wrap{position:relative;z-index:1;max-width:600px;margin:0 auto;padding:0 20px}
+</style>
+</head>
+<body>
+
+<style>
+header{padding:28px 0 22px;position:relative}
+header::after{content:"";position:absolute;right:-6px;top:18px;width:120px;height:90px;background-image:radial-gradient(rgba(166,240,74,.35) 1.2px,transparent 1.4px);background-size:12px 12px;mask-image:radial-gradient(closest-side,#000,transparent);pointer-events:none}
+.date{margin:0 0 6px;font-size:17px;color:var(--mute);font-weight:500}
+header h1{margin:0;font-size:44px;line-height:1.02;font-weight:700;letter-spacing:-.01em}
+header h1 em{font-style:normal;color:var(--neon);text-shadow:0 0 22px rgba(166,240,74,.35)}
+.sub{margin:10px 0 0;font-size:18px;color:var(--mute)}
+</style>
+<div class="wrap">
+<header>
+<p class="date" id="today"></p>
+<h1>আমার <em>নোট</em></h1>
+<p class="sub" id="st">সবুজ বাটন চাপুন, কথা বলুন — লেখা হয়ে যাবে</p>
+</header>
+</div>
+
+<style>
+.lg{backdrop-filter:blur(14px) saturate(160%);-webkit-backdrop-filter:blur(14px) saturate(160%);box-shadow:inset 1.5px 1.5px 0 -.5px rgba(255,255,255,.6),inset -1px -1px 0 -.5px rgba(255,255,255,.22),inset 0 0 22px rgba(255,255,255,.05),0 14px 40px rgba(0,0,0,.4)}
+.lg.sheen{position:relative;isolation:isolate}
+.lg.sheen::after{content:"";position:absolute;inset:0;border-radius:inherit;pointer-events:none;background:linear-gradient(165deg,rgba(255,255,255,.22),rgba(255,255,255,0) 32%,rgba(255,255,255,0) 70%,rgba(255,255,255,.07));mix-blend-mode:screen}
+.stage{position:relative}
+.orbs{position:absolute;inset:-30px -10px -30px;pointer-events:none;z-index:0}
+.orbs i{position:absolute;border-radius:50%;animation:drift 14s ease-in-out infinite alternate}
+.orbs .o1{width:132px;height:132px;right:-78px;top:40px;background:radial-gradient(circle at 32% 28%,#f2ffd9 0,#c4ff7a 14%,#8fe03a 42%,#3f7d12 78%,#1d3a08 100%);box-shadow:0 0 60px rgba(166,240,74,.35)}
+.orbs .o2{width:120px;height:120px;left:-30px;bottom:40px;background:radial-gradient(circle at 30% 30%,#bff5ec 0,#4fb3a6 22%,#194c47 62%,#0a1f1d 100%);animation-duration:18s;animation-delay:-6s}
+.orbs .o3{width:58px;height:58px;right:18%;top:-30px;border:9px solid #a6f04a;background:none;box-shadow:0 0 24px rgba(166,240,74,.5),inset 0 0 12px rgba(255,255,255,.4);animation-duration:11s;animation-delay:-3s}
+@keyframes drift{0%{transform:translate(0,0) rotate(0)}100%{transform:translate(-26px,22px) rotate(25deg)}}
+.ed{position:relative;z-index:1;border-radius:30px;padding:20px 20px 18px;background:linear-gradient(160deg,rgba(255,255,255,.08),rgba(18,22,24,.35) 45%,rgba(255,255,255,.02))}
+.ed::before{content:"";position:absolute;inset:0;border-radius:inherit;padding:1.5px;background:linear-gradient(150deg,rgba(166,240,74,.55),rgba(255,255,255,.12) 35%,rgba(255,255,255,.04) 70%,rgba(166,240,74,.25));-webkit-mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);-webkit-mask-composite:xor;mask-composite:exclude;pointer-events:none}
+.glow{position:absolute;z-index:-1;width:220px;height:220px;border-radius:50%;filter:blur(60px);opacity:.55;pointer-events:none}
+.edtop{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:8px}
+.edtop b{font-size:17px;color:var(--mute);font-weight:600;display:flex;align-items:center;gap:8px}
+.edtop b::before{content:"";width:8px;height:8px;border-radius:50%;background:var(--neon);box-shadow:0 0 10px var(--neon)}
+.pill{min-height:40px;padding:0 14px;border-radius:999px;border:0;background:rgba(255,255,255,.07);font-size:15px;font-weight:600;display:inline-flex;align-items:center;gap:7px;color:var(--ink)}
+.pill svg{width:16px;height:16px;color:var(--neon)}
+#t{display:block;width:100%;min-height:130px;resize:none;border:0;background:transparent;font-size:23px;line-height:1.62;outline:none;padding:0;color:var(--ink)}
+#t::placeholder{color:var(--dim)}
+#live{font-size:22px;line-height:1.6;color:var(--neon);opacity:.75}
+#live:empty{display:none}
+.sv{display:flex;align-items:center;gap:6px;font-size:16px;color:var(--mute);min-height:24px;margin-top:8px}
+.sv.ok{color:var(--neon)}
+.sv svg{width:17px;height:17px}
+.acts{display:flex;gap:10px;margin-top:14px}
+.acts .two{display:contents}
+.btn{min-height:56px;padding:0 20px;border-radius:999px;font-size:18px;font-weight:600;display:inline-flex;align-items:center;justify-content:center;gap:8px;white-space:nowrap;border:0;background:rgba(255,255,255,.07);transition:transform .15s,box-shadow .2s}
+.btn:active{transform:scale(.97)}
+.btn.neon{background:linear-gradient(180deg,#b6f763,var(--neon2));color:#0a1405;border-color:transparent;box-shadow:0 8px 24px rgba(127,220,47,.28),inset 0 1px 0 rgba(255,255,255,.5)}
+.btn.wide{flex:1}
+.btn.dark{background:var(--ink);color:#0a0c0b;border-color:transparent}
+.btn[disabled]{opacity:.55}
+.banner{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-top:14px;padding:12px 12px 12px 16px;border-radius:18px;background:rgba(166,240,74,.08);border:1px solid rgba(166,240,74,.25);font-size:16px}
+.banner button{min-height:44px;padding:0 16px;border-radius:999px;border:1px solid rgba(166,240,74,.4);color:var(--neon);font-weight:600;font-size:16px;flex:none}
+#msg{font-size:17px;color:var(--mute);min-height:28px;padding:10px 6px 0}
+</style>
+<div class="wrap">
+<div class="stage">
+<div class="orbs" aria-hidden="true"><i class="o1"></i><i class="o2"></i><i class="o3"></i></div>
+<section class="ed lg sheen" data-lg="30,28,46" aria-label="নোট লেখার জায়গা">
+<div class="edtop">
+<b id="edlbl">নতুন নোট</b>
+<button class="pill lg" data-lg="999,12,20" id="fpill" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg><span id="fname">ফোল্ডার</span></button>
+</div>
+<textarea id="t" placeholder="এখানে আপনার কথা লেখা হবে…"></textarea>
+<div id="live"></div>
+<div class="sv" id="sv"></div>
+<div class="acts" id="acts" hidden>
+<div class="two">
+<button class="btn neon wide" id="org" hidden>সাজিয়ে দাও</button>
+<button class="btn lg" data-lg="999,16,26" id="more" aria-label="আরও অপশন">আরও</button>
+</div>
+<button class="btn lg" data-lg="999,16,26" id="done">শেষ</button>
+</div>
+<div class="banner" id="undoBar" hidden><span id="undoTx">সাজানো হয়েছে।</span><button id="undo" class="lg" data-lg="999,12,20">আগের মতো করুন</button></div>
+</section>
+</div>
+<div id="msg" role="status"></div>
+</div>
+
+<style>
+.list{margin:26px auto 200px}
+.lh{display:flex;align-items:baseline;justify-content:space-between;margin:0 0 14px}
+.lh h2{font-size:26px;margin:0;font-weight:700}
+.chips{display:flex;gap:8px;overflow-x:auto;padding:2px 2px 12px;scrollbar-width:none}
+.chips::-webkit-scrollbar{display:none}
+.chips button{flex:none;min-height:44px;padding:0 18px;border-radius:999px;border:1px solid var(--line);font-size:17px;font-weight:600;white-space:nowrap;color:var(--mute);background:rgba(255,255,255,.03)}
+.chips button.on{color:var(--ink);border-color:var(--neon);background:linear-gradient(90deg,rgba(166,240,74,.22),rgba(166,240,74,.02));box-shadow:0 0 18px rgba(166,240,74,.18)}
+.chips span{margin-inline-start:7px;font-weight:500;opacity:.7}
+#q{width:100%;min-height:54px;border-radius:999px;border:1px solid var(--line);background:rgba(255,255,255,.04);font-size:17px;padding:0 20px;margin:0 0 14px}
+#q::placeholder{color:var(--dim)}
+.n{position:relative;display:block;width:100%;text-align:start;background:linear-gradient(180deg,var(--card2),var(--card));border:1px solid var(--line);border-radius:24px;padding:16px 18px 16px 22px;margin-bottom:12px;overflow:hidden}
+.n::before{content:"";position:absolute;left:0;top:18px;bottom:18px;width:3px;border-radius:0 3px 3px 0;background:var(--dim);opacity:.5}
+.n.f::before{background:var(--neon);opacity:.9;box-shadow:0 0 12px var(--neon)}
+.n.cur{border-color:rgba(166,240,74,.6);box-shadow:0 0 0 1px rgba(166,240,74,.3),0 10px 30px rgba(127,220,47,.12)}
+.n .top{display:flex;align-items:center;gap:8px;margin-bottom:8px;font-size:15px;color:var(--mute)}
+.n .tag{border:1px solid var(--line);color:var(--ink);border-radius:999px;padding:2px 12px;font-weight:600;font-size:15px}
+.n .top .tag{margin-inline-end:auto}
+.dt2{display:block;margin-top:8px;font-size:15px;color:var(--dim)}
+.cpb{flex:none;min-height:40px;padding:0 16px;border-radius:999px;border:1px solid rgba(166,240,74,.4);color:var(--neon);font-weight:600;font-size:15px}
+.cpb.ok{background:var(--neon);color:#0a1405;border-color:var(--neon)}
+.delb{flex:none;min-height:40px;padding:0 14px;border-radius:999px;border:1px solid rgba(255,107,94,.35);color:var(--red);font-weight:600;font-size:15px}
+.delb.sure{background:var(--red);color:#1a0705;border-color:var(--red)}
+.n .tx{font-size:19px;line-height:1.55;white-space:pre-wrap;overflow-wrap:anywhere;color:#dfe4df}
+.n .tx .h{font-weight:700;color:var(--ink);font-size:20px}
+.n .more{color:var(--neon);font-size:15px;margin-top:6px;opacity:.85}
+.ck{display:flex;gap:12px;align-items:flex-start;width:100%;text-align:start;padding:6px 0;font-size:19px;line-height:1.45;color:#dfe4df}
+.ck i{flex:none;width:26px;height:26px;border:1.5px solid var(--dim);border-radius:9px;display:grid;place-items:center;font-style:normal;margin-top:1px}
+.ck i svg{width:16px;height:16px;display:none}
+.ck.done i{background:var(--neon);border-color:var(--neon);color:#0a1405;box-shadow:0 0 12px rgba(166,240,74,.45)}
+.ck.done i svg{display:block}
+.ck.done span{text-decoration:line-through;color:var(--dim)}
+.empty{text-align:center;color:var(--mute);padding:38px 14px;font-size:18px;border:1px dashed var(--line);border-radius:24px}
+</style>
+<div class="wrap list">
+<div class="lh"><h2>সব নোট</h2></div>
+<div class="chips" id="chips"></div>
+<input id="q" type="search" placeholder="নোট খুঁজুন" hidden>
+<div id="notes"><div class="empty">এখনো কোনো নোট নেই।<br>নিচের সবুজ বাটন চাপুন।</div></div>
+</div>
+
+<style>
+.dock{position:fixed;left:0;right:0;bottom:0;z-index:5;padding:30px 16px calc(14px + env(safe-area-inset-bottom));display:flex;flex-direction:column;align-items:center;gap:10px;background:linear-gradient(transparent 30%,rgba(7,9,10,.55));pointer-events:none}
+.dock>*{pointer-events:auto}
+#mic{position:relative;width:96px;height:96px;border-radius:50%;background:radial-gradient(circle at 34% 28%,rgba(236,255,205,.95),rgba(176,246,92,.78) 34%,rgba(127,220,47,.55) 70%,rgba(80,160,20,.45));color:#0a1405;display:grid;place-items:center;box-shadow:inset 2px 2px 0 -.5px rgba(255,255,255,.8),inset -2px -3px 6px rgba(20,60,0,.35),inset 0 0 20px rgba(255,255,255,.25),0 0 0 7px rgba(166,240,74,.10),0 14px 38px rgba(127,220,47,.42);transition:transform .25s cubic-bezier(.34,1.56,.64,1)}
+#mic::before{content:"";position:absolute;left:18%;top:9%;width:46%;height:26%;border-radius:50%;background:linear-gradient(180deg,rgba(255,255,255,.75),rgba(255,255,255,0));filter:blur(1px);pointer-events:none}
+#mic:active{transform:scale(.93)}
+#mic svg{width:40px;height:40px}
+#mic .s{display:none}
+#mic.on{background:radial-gradient(circle at 34% 28%,rgba(255,220,214,.95),rgba(255,120,104,.78) 36%,rgba(230,70,58,.6) 72%,rgba(170,40,30,.5));color:#1a0705;box-shadow:inset 2px 2px 0 -.5px rgba(255,255,255,.8),inset -2px -3px 6px rgba(80,0,0,.35),0 0 0 7px rgba(255,107,94,.12),0 14px 38px rgba(255,107,94,.42)}
+#mic.on::after{content:"";position:absolute;inset:-8px;border-radius:50%;border:2px solid rgba(255,107,94,.6);animation:ring 1.4s cubic-bezier(.22,1,.36,1) infinite}
+#mic.on .i{display:none}#mic.on .s{display:block}
+#mic[disabled]{background:#2a2f2c;color:var(--dim);box-shadow:none}
+@keyframes ring{0%{transform:scale(1);opacity:1}100%{transform:scale(1.35);opacity:0}}
+.mlrow{display:flex;align-items:center;gap:10px;padding:8px 20px;border-radius:999px;background:rgba(255,255,255,.06)}
+#ml{font-size:18px;font-weight:600;color:var(--ink)}
+#ml.on{color:var(--red)}
+.wave{display:none;gap:3px;align-items:center;height:20px}
+.mlrow.on .wave{display:flex}
+.wave i{width:3px;height:100%;border-radius:3px;background:var(--red);animation:wv 1s ease-in-out infinite}
+.wave i:nth-child(2){animation-delay:-.2s}.wave i:nth-child(3){animation-delay:-.45s}.wave i:nth-child(4){animation-delay:-.7s}
+@keyframes wv{0%,100%{transform:scaleY(.25)}50%{transform:scaleY(1)}}
+</style>
+<div class="dock">
+<button id="mic" class="lgo" data-lg="48,34,60" aria-label="কথা বলা শুরু করুন" disabled>
+<svg class="i" viewBox="0 0 24 24" fill="currentColor"><path d="M12 15a3 3 0 0 0 3-3V6a3 3 0 0 0-6 0v6a3 3 0 0 0 3 3zm5-3a5 5 0 0 1-10 0H5a7 7 0 0 0 6 6.92V21h2v-2.08A7 7 0 0 0 19 12h-2z"/></svg>
+<svg class="s" viewBox="0 0 24 24" fill="currentColor"><rect x="6" y="6" width="12" height="12" rx="3"/></svg>
+</button>
+<div class="mlrow lg" data-lg="999,16,24" id="mlrow"><span class="wave"><i></i><i></i><i></i><i></i></span><span id="ml">চাপুন, কথা বলুন</span></div>
+</div>
+
+<style>
+.back{position:fixed;inset:0;background:rgba(0,0,0,.45);z-index:20}
+.sheet{position:fixed;left:0;right:0;bottom:0;z-index:21;background:linear-gradient(180deg,rgba(30,36,38,.72),rgba(14,17,18,.86));border:0;border-radius:30px 30px 0 0;padding:10px 20px calc(20px + env(safe-area-inset-bottom));max-height:82vh;overflow:auto;max-width:600px;margin:0 auto;box-shadow:0 -20px 60px rgba(0,0,0,.6)}
+.sheet .grab{width:44px;height:5px;border-radius:9px;background:rgba(255,255,255,.18);margin:4px auto 14px}
+.sheet h3{font-size:23px;margin:0 0 8px;font-weight:700}
+.row{display:flex;align-items:center;gap:14px;width:100%;min-height:62px;padding:0 4px;font-size:19px;font-weight:500;border-bottom:1px solid var(--line);text-align:start}
+.row svg{width:22px;height:22px;flex:none;color:var(--neon)}
+.row.red,.row.red svg{color:var(--red)}
+.row.sure{background:rgba(255,107,94,.1);border-radius:16px;padding:0 12px}
+.row .ck2{margin-inline-start:auto;color:var(--neon);font-weight:600;font-size:15px}
+.frow{display:flex;align-items:center;border-bottom:1px solid var(--line)}
+.frow .row{border:0;flex:1}
+.frow .x{min-height:40px;padding:0 14px;border-radius:999px;font-size:14px;color:var(--dim);border:1px solid var(--line)}
+.addf{display:flex;gap:10px;margin-top:16px}
+.addf input{flex:1;min-height:54px;border-radius:999px;border:1px solid var(--line);background:rgba(255,255,255,.04);font-size:17px;padding:0 18px}
+.addf .btn{background:var(--neon);color:#0a1405;border-color:transparent}
+.close{margin-top:14px;width:100%}
+</style>
+<div class="back" id="back" hidden></div>
+<div class="sheet lg" data-lg="30,30,50" id="moreS" hidden role="dialog" aria-label="আরও অপশন">
+<div class="grab"></div>
+<h3>আরও</h3>
+<button class="row" id="aiFix" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 20h4L19 9l-4-4L4 16z"/><path d="M13 7l4 4"/></svg>বানান ঠিক করুন</button>
+<button class="row" id="cpy"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V5a2 2 0 0 1 2-2h8"/></svg>কপি করুন</button>
+<button class="row" id="mvF"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg>ফোল্ডার বদলান</button>
+<button class="row red" id="del"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/></svg><span id="delTx">নোটটা মুছে ফেলুন</span></button>
+<button class="btn close" data-close>বন্ধ করুন</button>
+</div>
+<div class="sheet lg" data-lg="30,30,50" id="fS" hidden role="dialog" aria-label="ফোল্ডার">
+<div class="grab"></div>
+<h3>কোন ফোল্ডারে রাখবেন?</h3>
+<div id="flist"></div>
+<form class="addf" id="fform"><input id="nf" placeholder="নতুন ফোল্ডারের নাম" maxlength="24"><button class="btn">যোগ</button></form>
+<button class="btn close" data-close>বন্ধ করুন</button>
+</div>
+
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs id="lgdefs"></defs></svg>
+<script>
+{
+const $=i=>document.getElementById(i);
+const t=$('t'),live=$('live'),mic=$('mic'),ml=$('ml'),msg=$('msg'),sv=$('sv');
+const LK='qvn_notes',DK='qvn_draft',FK='qvn_folders',CFG='_cfg';
+const FOLD0=['কাজ','ব্যবসা','আইডিয়া','পড়াশোনা','ব্যক্তিগত','অন্যান্য'];
+const HINT={Adizex:'মার্কেটিং এজেন্সি, ভিডিও অ্যাড, ক্লায়েন্ট, ওয়েবসাইট',Sobol:'গুড গাট পণ্য, হেলথ পেজ, কন্টেন্ট, অ্যাড',বিকাশ:'বিকাশ/এমএফএস ব্যবসা, লেনদেন, হিসাব',পড়াশোনা:'ইউনিভার্সিটি, ক্লাস, পরীক্ষা, পড়া',ব্যক্তিগত:'পরিবার, নিজের কাজ, কেনাকাটা, স্বাস্থ্য',অন্যান্য:'বাকি সব'};
+const CHK='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round"><path d="M5 12l5 5L20 7"/></svg>';
+let editingOld=false,D=null,db=null,uid=null,smp=null,listening=false,notes=[],local=true,folders=[...FOLD0],filter='সব',cur=null,prevText=null,chain=Promise.resolve();
+
+const say=(s,ms=3000)=>{msg.textContent=s;clearTimeout(say.t);if(ms)say.t=setTimeout(()=>msg.textContent='',ms)};
+const fmt=ts=>{try{const d=new Date(ts);return d.toLocaleDateString('bn-BD',{day:'numeric',month:'long'})+', '+d.toLocaleTimeString('bn-BD',{hour:'numeric',minute:'2-digit'})}catch(e){return ''}};
+const newId=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,6);
+const P=id=>'data/users/'+uid+'/'+id;
+const online=()=>db&&uid&&!local;
+const curNote=()=>notes.find(n=>n.id===cur);
+function setSv(s,ok){sv.textContent='';sv.classList.toggle('ok',!!ok);if(!s)return;if(ok)sv.insertAdjacentHTML('beforeend',CHK);sv.append(s)}
+
+// ---------- draft ----------
+function keepDraft(){try{localStorage.setItem(DK,JSON.stringify({cur,text:t.value}))}catch(e){}}
+try{const d=JSON.parse(localStorage.getItem(DK)||'null');if(d&&d.text&&!t.value){t.value=d.text;cur=d.cur||null}}catch(e){}
+
+// ---------- storage ----------
+function saveLocal(){try{localStorage.setItem(LK,JSON.stringify(notes));localStorage.setItem(FK,JSON.stringify(folders))}catch(e){}}
+function loadLocal(){try{notes=JSON.parse(localStorage.getItem(LK)||'[]');const f=JSON.parse(localStorage.getItem(FK)||'null');if(Array.isArray(f)&&f.length)folders=f}catch(e){notes=[]}renderAll()}
+function plain(n){return{id:n.id,text:n.text,ts:n.ts,updated:n.updated||Date.now(),folder:n.folder||'',manual:!!n.manual}}
+function write(n){
+  const o=plain(n);
+  chain=chain.then(async()=>{
+    if(online()){try{await db.doc(P(o.id)).set(o)}catch(e){saveLocal();say('অনলাইনে সেভ হয়নি, ফোনে রাখা হলো')}}
+    else saveLocal();
+  });
+  return chain;
+}
+function writeCfg(){chain=chain.then(async()=>{if(online()){try{await db.doc(P(CFG)).set({folders})}catch(e){saveLocal()}}else saveLocal()})}
+function removeNote(id){
+  notes=notes.filter(n=>n.id!==id);renderAll();
+  chain=chain.then(async()=>{if(online()){try{await db.doc(P(id)).delete()}catch(e){say('মোছা যায়নি')}}else saveLocal()});
+}
+
+// ---------- auto save ----------
+let tm=null;
+function schedule(ms=1500){clearTimeout(tm);setSv('লেখা হচ্ছে…');tm=setTimeout(persist,ms)}
+async function persist(){
+  clearTimeout(tm);
+  const text=t.value.trim();
+  if(!text){setSv('');return null}
+  if(!cur)cur=newId();
+  let n=curNote();
+  if(!n){n={id:cur,text:'',ts:Date.now(),folder:'',manual:false};notes.push(n)}
+  if(n.text!==text){n.text=text;n.updated=Date.now();renderList();setSv('সেভ হচ্ছে…');await write(n)}
+  setSv('সেভ হয়েছে',true);keepDraft();renderEditor();
+  return n;
+}
+t.addEventListener('input',()=>{keepDraft();hideUndo();renderEditor();schedule();grow()});
+function grow(){t.style.height='auto';t.style.height=Math.max(130,t.scrollHeight)+'px'}
+
+function append(s){
+  s=(s||'').trim();if(!s)return;
+  const v=t.value;
+  t.value=v+(v&&!/\s$/.test(v)?' ':'')+s;
+  keepDraft();renderEditor();grow();schedule(800);
+}
+
+// ---------- auto folder ----------
+async function autotag(n){
+  if(!smp||!n||n.manual||!n.text)return;
+  const list=folders.map(f=>HINT[f]?f+' ('+HINT[f]+')':f).join('\n- ');
+  try{
+    const r=await smp.json('একটা ভয়েস নোট নিচে দেওয়া আছে। নিচের ফোল্ডারগুলোর মধ্যে কোনটায় এটা সবচেয়ে ভালো মানায়, একটা বেছে নাও। ফোল্ডারের নাম হুবহু যেভাবে লেখা সেভাবে দেবে (বন্ধনীর লেখা বাদে)। কোনোটা না মানালে "অন্যান্য" বা তালিকার সবচেয়ে কাছেরটা দাও।\n\nফোল্ডার:\n- '+list+'\n\nশুধু JSON দাও: {"folder":"নাম"}\n\nনোট:\n'+n.text.slice(0,3000),{modelTier:'quick'});
+    const f=r&&typeof r.folder==='string'?r.folder.trim():'';
+    if(f&&folders.includes(f)&&!n.manual&&n.folder!==f){n.folder=f;renderAll();write(n)}
+  }catch(e){if(e&&e.code==='not_granted')smp=null}
+}
+
+// ---------- render ----------
+function renderEditor(){
+  const has=!!t.value.trim();
+  $('acts').hidden=!has;
+  const n=curNote();
+  $('edlbl').textContent=editingOld?'পুরনো নোট এডিট হচ্ছে':'নতুন নোট';
+  $('fpill').hidden=!has;
+  $('fname').textContent=n&&n.folder?n.folder:'ফোল্ডার বাছুন';
+}
+function renderChips(){
+  const box=$('chips');box.textContent='';
+  const count=f=>f==='সব'?notes.length:notes.filter(n=>n.folder===f).length;
+  for(const f of ['সব',...folders]){
+    if(f!=='সব'&&!count(f)&&filter!==f)continue;
+    const b=document.createElement('button');b.className=f===filter?'on':'';
+    b.append(f);const s=document.createElement('span');s.textContent=count(f).toLocaleString('bn-BD');b.append(s);
+    b.onclick=()=>{filter=f;renderChips();renderList()};box.append(b);
+  }
+  box.hidden=!notes.length;
+  $('q').hidden=notes.length<6&&!$('q').value;
+}
+function toggleLine(n,i){
+  const L=n.text.split('\n');const l=L[i];
+  L[i]=l.startsWith('☐')?'☑'+l.slice(1):'☐'+l.slice(1);
+  n.text=L.join('\n');n.updated=Date.now();
+  if(n.id===cur){t.value=n.text;keepDraft()}
+  renderList();write(n);
+}
+function openNote(n){
+  if(listening)return say('আগে কথা বলা থামান');
+  persist();editingOld=true;cur=n.id;t.value=n.text;keepDraft();hideUndo();setSv('');renderAll();grow();
+  scrollTo({top:0,behavior:'smooth'});
+}
+function renderList(){
+  const q=$('q').value.trim().toLowerCase();
+  const arr=notes.slice().sort((a,b)=>b.ts-a.ts).filter(n=>(filter==='সব'||n.folder===filter)&&(!q||n.text.toLowerCase().includes(q)));
+  const box=$('notes');box.textContent='';
+  if(!arr.length){const e=document.createElement('div');e.className='empty';
+    if(q||filter!=='সব')e.textContent='এখানে কোনো নোট নেই।';else{e.append('এখনো কোনো নোট নেই।',document.createElement('br'),'নিচের সবুজ বাটন চাপুন।')}
+    box.append(e);return}
+  for(const n of arr){
+    const d=document.createElement('div');d.className='n'+(n.folder?' f':'')+(n.id===cur?' cur':'');d.tabIndex=0;d.setAttribute('role','button');
+    d.onclick=()=>openNote(n);d.onkeydown=e=>{if(e.key==='Enter')openNote(n)};
+    const top=document.createElement('div');top.className='top';
+    const tg=document.createElement('span');tg.className='tag';tg.textContent=n.folder||'ফোল্ডার নেই';
+    const dt=document.createElement('span');dt.className='dt';dt.textContent=n.id===cur?'এখন খোলা':fmt(n.ts);
+    const del=document.createElement('button');del.className='delb';del.textContent='মুছুন';del.setAttribute('aria-label','এই নোট মুছুন');
+    del.onclick=e=>{e.stopPropagation();
+      if(!del.classList.contains('sure')){del.classList.add('sure');del.textContent='নিশ্চিত?';setTimeout(()=>{if(del.isConnected){del.classList.remove('sure');del.textContent='মুছুন'}},3000);return}
+      if(n.id===cur){clearTimeout(tm);editingOld=false;cur=null;t.value='';live.textContent='';keepDraft();hideUndo();setSv('');grow()}
+      removeNote(n.id);say('নোট মুছে ফেলা হয়েছে')};
+    const cp=document.createElement('button');cp.className='cpb';cp.textContent='কপি';cp.setAttribute('aria-label','এই নোট কপি করুন');
+    cp.onclick=async e=>{e.stopPropagation();
+      try{await navigator.clipboard.writeText(n.text);cp.classList.add('ok');cp.textContent='কপি হয়েছে';setTimeout(()=>{if(cp.isConnected){cp.classList.remove('ok');cp.textContent='কপি'}},2000)}
+      catch(err){say('কপি হয়নি — নোট খুলে লেখাটা চেপে ধরে কপি করুন',4000)}};
+    top.append(tg,cp,del);
+    const tx=document.createElement('div');tx.className='tx';
+    const lines=n.text.split('\n');let shown=0;
+    lines.forEach((l,i)=>{
+      if(shown>=6)return;shown++;
+      if(/^[☐☑]/.test(l)){
+        const b=document.createElement('button');b.className='ck'+(l.startsWith('☑')?' done':'');
+        b.innerHTML='<i>'+CHK+'</i>';const sp=document.createElement('span');sp.textContent=l.slice(1).trim();b.append(sp);
+        b.setAttribute('aria-label',(l.startsWith('☑')?'হয়েছে: ':'বাকি: ')+l.slice(1).trim());
+        b.onclick=e=>{e.stopPropagation();toggleLine(n,i)};tx.append(b);
+      }else{const p=document.createElement('div');if(i===0&&lines.length>1&&l.length<50)p.className='h';p.textContent=l||' ';tx.append(p)}
+    });
+    d.append(top,tx);dt.className='dt2';
+    if(lines.length>6){const m=document.createElement('div');m.className='more';m.textContent='… পুরোটা দেখতে চাপুন';d.append(m)}
+    d.append(dt);
+    box.append(d);
+  }
+}
+function renderAll(){renderEditor();renderChips();renderList();$('st').textContent=notes.length?notes.length.toLocaleString('bn-BD')+'টি নোট সেভ আছে':'সবুজ বাটন চাপুন, কথা বলুন — লেখা হয়ে যাবে'}
+$('q').addEventListener('input',renderList);
+
+// ---------- sheets ----------
+let openS=null;
+function sheet(id){closeS();openS=$(id);$('back').hidden=false;openS.hidden=false;const f=openS.querySelector('button');f&&f.focus()}
+function closeS(){if(openS){openS.hidden=true;openS=null}$('back').hidden=true;resetDel()}
+$('back').onclick=closeS;
+document.querySelectorAll('[data-close]').forEach(b=>b.onclick=closeS);
+addEventListener('keydown',e=>{if(e.key==='Escape')closeS()});
+
+function renderFolders(){
+  const box=$('flist');box.textContent='';const n=curNote();
+  for(const f of folders){
+    const r=document.createElement('div');r.className='frow';
+    const b=document.createElement('button');b.className='row';b.textContent=f;
+    if(n&&n.folder===f){const c=document.createElement('span');c.className='ck2';c.textContent='এখানে আছে';b.append(c)}
+    b.onclick=async()=>{const m=await persist();if(!m)return closeS();m.folder=f;m.manual=true;write(m);renderAll();closeS();say('"'+f+'" ফোল্ডারে রাখা হলো')};
+    const x=document.createElement('button');x.className='x';x.textContent='সরান';x.setAttribute('aria-label',f+' ফোল্ডার সরান');
+    x.onclick=()=>{if(folders.length<=1)return;folders=folders.filter(y=>y!==f);if(filter===f)filter='সব';writeCfg();renderFolders();renderAll()};
+    r.append(b,x);box.append(r);
+  }
+}
+$('fpill').onclick=()=>{renderFolders();sheet('fS')};
+$('mvF').onclick=()=>{renderFolders();sheet('fS')};
+$('fform').addEventListener('submit',e=>{e.preventDefault();const v=$('nf').value.trim();if(!v||folders.includes(v))return;folders.push(v);$('nf').value='';writeCfg();renderFolders();renderAll()});
+
+$('more').onclick=()=>sheet('moreS');
+$('cpy').onclick=()=>{copy(t.value);closeS()};
+function resetDel(){const b=$('del');b.classList.remove('sure');$('delTx').textContent='নোটটা মুছে ফেলুন'}
+$('del').onclick=()=>{
+  const b=$('del');
+  if(!b.classList.contains('sure')){b.classList.add('sure');$('delTx').textContent='নিশ্চিত? আবার চাপলে মুছে যাবে';return}
+  clearTimeout(tm);
+  if(cur&&curNote())removeNote(cur);
+  editingOld=false;cur=null;t.value='';live.textContent='';keepDraft();hideUndo();setSv('');renderAll();grow();closeS();say('নোট মুছে ফেলা হয়েছে');
+};
+async function copy(s){if(!s.trim())return;try{await navigator.clipboard.writeText(s);say('কপি হয়েছে')}catch(e){say('কপি হয়নি — লেখাটা চেপে ধরে কপি করুন')}}
+
+// ---------- done ----------
+$('done').onclick=async()=>{
+  if(listening){try{await D.stop()}catch(e){}}
+  const n=await persist();
+  if(n&&!n.folder)autotag(n);
+  editingOld=false;cur=null;t.value='';live.textContent='';hideUndo();keepDraft();setSv('');renderAll();grow();
+  if(n)say('নোট সেভ হয়েছে। নতুন নোটের জন্য সবুজ বাটন চাপুন।',4000);
+};
+
+// ---------- AI ----------
+function hideUndo(){prevText=null;$('undoBar').hidden=true}
+$('undo').onclick=()=>{if(prevText==null)return;t.value=prevText;hideUndo();keepDraft();grow();schedule(300);say('আগের লেখা ফেরত আনা হয়েছে')};
+async function aiRun(btn,busy,done,fn){
+  const text=t.value.trim();if(!text||!smp){say('আগে কিছু বলুন বা লিখুন');return}
+  closeS();
+  const old=btn.innerHTML;btn.disabled=true;btn.textContent=busy;setSv(busy);
+  try{
+    const out=await fn(text);
+    if(out&&out.trim()){prevText=t.value;t.value=out.trim();keepDraft();grow();
+      $('undoTx').textContent=done;$('undoBar').hidden=false;
+      const n=await persist();if(n&&!n.manual)autotag(n)}
+    else setSv('');
+  }catch(e){setSv('');if(e&&e.code==='not_granted'){$('org').hidden=$('aiFix').hidden=true}else say(e&&e.code==='rate_limited'?'একটু পরে আবার চেষ্টা করুন':'হয়নি, আবার চেষ্টা করুন')}
+  btn.disabled=false;btn.innerHTML=old;
+}
+$('aiFix').onclick=()=>aiRun($('more'),'ঠিক করা হচ্ছে…','বানান ঠিক করা হয়েছে।',async text=>{
+  const r=await smp('নিচের লেখাটা ভয়েস থেকে টেক্সট করা বাংলা নোট (মাঝে মাঝে ইংরেজি শব্দ থাকতে পারে)। শুধু বানান ভুল, ভুল শোনা শব্দ আর যতিচিহ্ন (দাঁড়ি, কমা, প্রশ্নবোধক) ঠিক করো। অর্থ বদলাবে না, নতুন কিছু যোগ করবে না, কিছু বাদ দেবে না। ☐ ☑ • চিহ্ন আর লাইন যেমন আছে রাখো। ইংরেজি শব্দ যেভাবে বলা হয়েছে সেভাবেই রাখো। শুধু ঠিক করা লেখাটা ফেরত দাও, অন্য কোনো কথা না।\n\n---\n'+text,{modelTier:'default',cache:false});
+  return r&&r.text;
+});
+$('org').onclick=()=>aiRun($('org'),'সাজানো হচ্ছে…','সাজানো হয়েছে।',async text=>{
+  const r=await smp.json('নিচের লেখাটা কেউ মুখে বলে নোট করেছে, তাই এলোমেলো হতে পারে (বাংলা, মাঝে ইংরেজি শব্দ)। এটাকে গুছিয়ে দাও:\n1. title: ৩-৭ শব্দের ছোট শিরোনাম।\n2. points: মূল কথাগুলো ছোট ছোট পয়েন্টে, বলার ক্রমে। প্রতিটা পয়েন্ট এক লাইনের।\n3. todos: যেসব কাজ করতে হবে বা কাউকে কিছু বলতে/পাঠাতে হবে, সেগুলো আলাদা করে, প্রতিটা ক্রিয়া দিয়ে শুরু। কাজ না থাকলে খালি তালিকা।\nকোনো তথ্য বাদ দেবে না, নিজে থেকে নতুন তথ্য, সংখ্যা বা নাম বানাবে না। বানান ও যতিচিহ্ন ঠিক করবে। ইংরেজি শব্দ যেভাবে বলা সেভাবেই রাখো।\nশুধু JSON দাও: {"title":"...","points":["..."],"todos":["..."]}\n\nনোট:\n'+text,{modelTier:'default',cache:false});
+  if(!r)return '';
+  const pts=(Array.isArray(r.points)?r.points:[]).map(x=>String(x).trim()).filter(Boolean);
+  const tds=(Array.isArray(r.todos)?r.todos:[]).map(x=>String(x).trim()).filter(Boolean);
+  if(!pts.length&&!tds.length)return '';
+  let out=r.title?String(r.title).trim()+'\n':'';
+  out+=pts.map(p=>'• '+p).join('\n');
+  if(tds.length)out+=(pts.length?'\n\n':'')+'করণীয়:\n'+tds.map(x=>'☐ '+x).join('\n');
+  return out;
+});
+
+// ---------- mic ----------
+function setMic(on){listening=on;$('mlrow').classList.toggle('on',on);mic.classList.toggle('on',on);ml.classList.toggle('on',on);ml.textContent=on?'শুনছি… থামাতে আবার চাপুন':'চাপুন, কথা বলুন';mic.setAttribute('aria-label',on?'থামান':'কথা বলা শুরু করুন')}
+mic.addEventListener('click',()=>{
+  if(!D){say('এখানে সবুজ বাটন চলছে না। লেখার জায়গায় চাপ দিয়ে কিবোর্ডের মাইক ব্যবহার করুন।',6000);t.focus();return}
+  if(listening){D.stop().catch(()=>{});return}
+  const pr=D.start();setMic(true);scrollTo({top:0,behavior:'smooth'});
+  pr.catch(e=>{setMic(false);const c=e&&(e.code||e.message);
+    if(c==='not_granted'){say('মাইকের অনুমতি দেওয়া হয়নি। কিবোর্ডের মাইক ব্যবহার করুন।',6000);mic.disabled=true}
+    else say('আবার চাপুন')});
+});
+
+// ---------- boot ----------
+
+// ---------- liquid glass (real refraction, Chromium) ----------
+const LG=(()=>{
+  const ua=navigator.userAgent;
+  const ok=/Chrome\/\d+/.test(ua)&&!/Firefox|FxiOS|CriOS/.test(ua);
+  const defs=$('lgdefs'),NS='http://www.w3.org/2000/svg';let k=0;const reg=new Map();
+  function mapURL(w,h,r,b){
+    const s=.5,W=Math.max(2,Math.round(w*s)),H=Math.max(2,Math.round(h*s));
+    const c=document.createElement('canvas');c.width=W;c.height=H;
+    const x=c.getContext('2d'),im=x.createImageData(W,H),d=im.data,rr=Math.min(r,w/2,h/2);
+    for(let j=0;j<H;j++)for(let i=0;i<W;i++){
+      const px=(i+.5)/s-w/2,py=(j+.5)/s-h/2;
+      const qx=Math.abs(px)-(w/2-rr),qy=Math.abs(py)-(h/2-rr);
+      const ox=Math.max(qx,0),oy=Math.max(qy,0);
+      const dist=-(Math.min(Math.max(qx,qy),0)+Math.hypot(ox,oy)-rr);
+      let nx=0,ny=0;
+      if(qx>0&&qy>0){const L=Math.hypot(ox,oy)||1;nx=ox/L;ny=oy/L}else if(qx>qy)nx=1;else ny=1;
+      nx*=px<0?-1:1;ny*=py<0?-1:1;
+      let m=0;if(dist>=0&&dist<b){const t=1-dist/b;m=t*t*(3-2*t)}
+      const q=(j*W+i)*4;d[q]=128-nx*m*127;d[q+1]=128-ny*m*127;d[q+2]=128;d[q+3]=255;
+    }
+    x.putImageData(im,0,0);return c.toDataURL();
+  }
+  function build(el){
+    const w=Math.round(el.offsetWidth),h=Math.round(el.offsetHeight);if(w<4||h<4)return;
+    const prev=reg.get(el);if(prev&&prev.w===w&&prev.h===h)return;
+    const [r,b,sc]=(el.dataset.lg||'20,18,30').split(',').map(Number);
+    const id=prev?prev.id:'lg'+(++k);
+    let f=prev?prev.f:document.createElementNS(NS,'filter');
+    f.textContent='';
+    const at=(e,o)=>{for(const n in o)e.setAttribute(n,o[n]);return e};
+    at(f,{id,x:0,y:0,width:w,height:h,filterUnits:'userSpaceOnUse',primitiveUnits:'userSpaceOnUse','color-interpolation-filters':'sRGB'});
+    const fi=at(document.createElementNS(NS,'feImage'),{href:mapURL(w,h,r,b),x:0,y:0,width:w,height:h,preserveAspectRatio:'none',result:'m'});
+    const dm=at(document.createElementNS(NS,'feDisplacementMap'),{in:'SourceGraphic',in2:'m',scale:sc,xChannelSelector:'R',yChannelSelector:'G'});
+    f.append(fi,dm);if(!prev)defs.append(f);
+    const blur=el.classList.contains('lgo')?1:el.classList.contains('sheet')?10:3;
+    const v='url(#'+id+') blur('+blur+'px) saturate(170%) brightness(1.06)';
+    el.style.backdropFilter=v;el.style.webkitBackdropFilter=v;
+    reg.set(el,{id,f,w,h});
+  }
+  const ro=ok&&'ResizeObserver' in window?new ResizeObserver(es=>{for(const e of es){clearTimeout(e.target._lgt);e.target._lgt=setTimeout(()=>build(e.target),120)}}):null;
+  return{init(){if(!ok)return;document.querySelectorAll('[data-lg]').forEach(el=>{ro?ro.observe(el):build(el);build(el)})}};
+})();
+
+// ---------- Chrome's own Bangla speech (used outside Claude) ----------
+function webSpeech(){
+  const SR=window.SpeechRecognition||window.webkitSpeechRecognition;if(!SR)return null;
+  let r=null,want=false,cb={p(){},f(){},s(){}};
+  function make(){
+    r=new SR();r.lang='bn-BD';r.continuous=false;r.interimResults=true;r.maxAlternatives=1;
+    r.onstart=()=>cb.s({state:'listening'});
+    r.onresult=e=>{let it='';for(let i=e.resultIndex;i<e.results.length;i++){const x=e.results[i];if(x.isFinal)cb.f({text:x[0].transcript});else it+=x[0].transcript}cb.p({text:it})};
+    r.onerror=e=>{if(e.error==='not-allowed'||e.error==='service-not-allowed'){want=false;cb.s({state:'idle',reason:'not_granted'})}else if(e.error==='network'){want=false;cb.s({state:'idle',reason:'network'})}};
+    r.onend=()=>{if(want){try{make();r.start();return}catch(e){}}want=false;cb.s({state:'idle',reason:'stopped'})};
+  }
+  return{
+    start(){want=true;try{make();r.start();return Promise.resolve()}catch(e){want=false;return Promise.reject({code:'error'})}},
+    stop(){want=false;try{r&&r.stop()}catch(e){}return new Promise(res=>setTimeout(res,350))},
+    onPartial(f){cb.p=f},onFinal(f){cb.f=f},onState(f){cb.s=f}
+  };
+}
+function wire(d){
+  D=d;mic.disabled=false;
+  if(!d){ml.textContent='এই ব্রাউজারে ভয়েস নেই — Chrome-এ খুলুন';return}
+  d.onPartial(({text})=>{live.textContent=text||''});
+  d.onFinal(({text})=>{live.textContent='';append(text)});
+  d.onState(({state,reason})=>{
+    const was=listening;setMic(state==='listening');
+    if(state!=='listening'){live.textContent='';
+      if(reason==='not_granted')say('মাইকের অনুমতি দেওয়া হয়নি। ফোনের সেটিংস থেকে অনুমতি দিন।',6000);
+      if(reason==='network')say('ভয়েসের জন্য ইন্টারনেট লাগবে।',5000);
+      if(was)setTimeout(async()=>{const n=await persist();if(n&&!n.manual)autotag(n)},400)}
+  });
+}
+
+try{$('today').textContent=new Date().toLocaleDateString('bn-BD',{weekday:'long',day:'numeric',month:'long'})}catch(e){}
+renderAll();grow();LG.init();
+(async()=>{
+  const C=window.claude;
+  if(!C||!C.use){loadLocal();wire(webSpeech());
+    if('serviceWorker' in navigator&&location.protocol==='https:')navigator.serviceWorker.register('sw.js').catch(()=>{});
+    return}
+  C.use('dictation').then(d=>wire(d)).catch(()=>{mic.disabled=false});
+  C.use('sample').then(s=>{smp=s;if(s){$('org').hidden=false;$('aiFix').hidden=false}}).catch(()=>{});
+  try{
+    const [d,u]=await Promise.all([C.use('db'),C.use('user')]);
+    if(d&&u){try{uid=await u.id()}catch(e){uid=null}}
+    if(d&&uid){
+      db=d;
+      const to=setTimeout(()=>{if(!notes.length){local=true;loadLocal()}},10000);
+      db.collection('data/users/'+uid).onSnapshot(snap=>{
+        clearTimeout(to);local=false;
+        const arr=[];
+        for(const x of snap.docs){const v=x.data()||{};const id=v.id||x.id;
+          if(id===CFG||x.id===CFG){if(Array.isArray(v.folders)&&v.folders.length)folders=v.folders.map(String);continue}
+          if(v.text)arr.push({id,text:v.text,ts:v.ts||0,updated:v.updated||0,folder:v.folder||'',manual:!!v.manual})}
+        const c=curNote();
+        if(c&&!arr.some(n=>n.id===c.id))arr.push(c);
+        notes=arr;renderAll();
+      },()=>{clearTimeout(to);local=true;loadLocal()});
+    }else{local=true;loadLocal()}
+  }catch(e){local=true;loadLocal()}
+  if(t.value.trim())schedule(500);
+})();
+}
+</script>
+<script type="module">const h=self.claude?.hot,$=i=>document.getElementById(i),v=e=>/checkbox|radio/.test(e.type)?e.checked:e.value,was={},t={},L=new Promise(r=>addEventListener('DOMContentLoaded',r)).then(()=>document.querySelectorAll('input,textarea,select').forEach(e=>{if(/^[cr]|-o/.test(e.type)||!/[^a-z](file|select-m.*|pass(wd|words?|code|phrase|port)?|pwd|[a-z]*(secret|token)|(api|private)[\W_]*keys?|cc(n.*)?|(credit|debit)?card(n.*)?|cv[vc]|security[\W_]*(code|num.*)|ssn|iban|pin(code)?|t?otp|(account|routing)[\W_]*n(um(ber)?|o)|one-time)[^a-z]/i.test(['',e.type,e.id,e.name,e.autocomplete,e.ariaLabel,e.placeholder,e.labels?.[0]?.textContent,''].join().replace(/[A-Z]+/g,c=>' '+c)))was[e.id]=v(e)}));let n=0;for(const x of['keydown','pointerdown'])addEventListener(x,e=>e.isTrusted&&(n=0),true);addEventListener('input',e=>{t[e.target.id]=1;h?.snapshot(()=>({_:Object.keys(t).filter(i=>i in was&&$(i)).map(i=>[i,was[i],v($(i))]),n:n+1}))},true);h?.ready(async d=>{await L;if((n=d.n|0)<9)d._?.forEach(([i,a,b])=>{const e=$(i),c=e&&v(e);if(e&&was[i]===a&&c!==b)if(b===!!b)e.click();else if(e.value=b,e.value!==b)e.value=c;else for(const x of['input','change'])e.dispatchEvent(new Event(x,{bubbles:true}))})})</script>
+</body>
+</html>
