@@ -222,11 +222,15 @@ ol.hp{padding-inline-start:24px}ol.hp li{margin-bottom:6px}
 <h3>সেটিংস</h3>
 <div class="set"><span>লেখার সাইজ</span><div class="seg" id="segK"><button data-k="0.9">ছোট</button><button data-k="1">মাঝারি</button><button data-k="1.15">বড়</button></div></div>
 <div class="set" id="langRow"><span>ভয়েসের ভাষা</span><div class="seg" id="segL"><button data-l="bn-BD">বাংলা</button><button data-l="bn-IN">বাংলা (ভারত)</button><button data-l="en-US">English</button></div></div>
+<div class="set" id="engRow"><span>ভয়েস ইঞ্জিন</span><div class="seg" id="segE"><button data-e="gemini">Gemini AI</button><button data-e="chrome">Chrome</button></div>
+<div id="keyBox"><p class="hp" style="font-size:15px;margin:4px 0 8px">Gemini সবচেয়ে নির্ভুল, যতক্ষণ খুশি বলা যায়। এর জন্য Google-এর একটা ফ্রি API key লাগবে: <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener" style="color:var(--neon)">aistudio.google.com/apikey</a></p>
+<form class="addf" id="keyForm" style="margin-top:0"><input id="gkey" type="password" autocomplete="off" placeholder="Gemini API key পেস্ট করুন"><button class="btn">সেভ</button></form>
+<p class="hp" id="keyStat" style="font-size:14px;color:var(--dim);margin:6px 0 0"></p></div></div>
 <div class="set"><span>কাচের ইফেক্ট</span><div class="seg" id="segG"><button data-g="1">চালু</button><button data-g="0">বন্ধ</button></div></div>
 <button class="row" id="setFold"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg>ফোল্ডার যোগ বা সরান</button>
 <button class="row" id="setExp"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V5a2 2 0 0 1 2-2h8"/></svg>সব নোট একসাথে কপি করুন</button>
 <button class="row red" id="setWipe"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/></svg><span id="wipeTx">সব নোট মুছে ফেলুন</span></button>
-<p class="about">কুইক ভয়েস নোট · সংস্করণ ১.৭</p>
+<p class="about">কুইক ভয়েস নোট · সংস্করণ ২.০</p>
 <button class="btn close" data-close>বন্ধ করুন</button>
 </div>
 <div class="sheet lg" data-lg="30,30,50" id="helpS" hidden role="dialog" aria-label="বাংলা ভয়েস ঠিক করুন">
@@ -443,6 +447,7 @@ async function copy(s){if(!s.trim())return;try{await navigator.clipboard.writeTe
 // ---------- done ----------
 $('done').onclick=async()=>{
   if(listening){try{await D.stop()}catch(e){}}
+  if(D&&D.busy&&D.busy()){setSv('শেষ অংশ লেখা হচ্ছে…');await Promise.race([D.idle(),new Promise(r=>setTimeout(r,25000))])}
   const n=await persist();
   if(n&&!n.folder)autotag(n);
   editingOld=false;cur=null;t.value='';live.textContent='';hideUndo();keepDraft();setSv('');renderAll();grow();
@@ -482,13 +487,14 @@ $('org').onclick=()=>aiRun($('org'),'সাজানো হচ্ছে…','স
 });
 
 // ---------- mic ----------
-function setMic(on){listening=on;live.hidden=!on;$('mlrow').classList.toggle('on',on);mic.classList.toggle('on',on);ml.classList.toggle('on',on);ml.textContent=on?(usingWebSpeech&&prefs.lang!=='bn-BD'?'শুনছি ('+({'bn-IN':'বাংলা-ভারত','en-US':'English'}[prefs.lang]||prefs.lang)+')… থামাতে চাপুন':'শুনছি… থামাতে আবার চাপুন'):'চাপুন, কথা বলুন';mic.setAttribute('aria-label',on?'থামান':'কথা বলা শুরু করুন')}
+function setMic(on){listening=on;live.hidden=!on;$('mlrow').classList.toggle('on',on);mic.classList.toggle('on',on);ml.classList.toggle('on',on);ml.textContent=on?(D&&D.engine==='gemini'?'শুনছি (Gemini)… থামাতে চাপুন':usingWebSpeech&&prefs.lang!=='bn-BD'?'শুনছি ('+({'bn-IN':'বাংলা-ভারত','en-US':'English'}[prefs.lang]||prefs.lang)+')… থামাতে চাপুন':'শুনছি… থামাতে আবার চাপুন'):'চাপুন, কথা বলুন';mic.setAttribute('aria-label',on?'থামান':'কথা বলা শুরু করুন')}
 mic.addEventListener('click',()=>{
   if(!D){say('এখানে সবুজ বাটন চলছে না। লেখার জায়গায় চাপ দিয়ে কিবোর্ডের মাইক ব্যবহার করুন।',6000);t.focus();return}
   if(listening){D.stop().catch(()=>{});return}
   const pr=D.start();setMic(true);scrollTo({top:0,behavior:'smooth'});
   pr.catch(e=>{setMic(false);const c=e&&(e.code||e.message);
-    if(c==='not_granted'){say('মাইকের অনুমতি দেওয়া হয়নি। কিবোর্ডের মাইক ব্যবহার করুন।',6000);mic.disabled=true}
+    if(c==='nokey'){say('Gemini API key দেওয়া নেই — ⋮ সেটিংসে দিন',6000)}
+    else if(c==='not_granted'){say('মাইকের অনুমতি দেওয়া হয়নি। কিবোর্ডের মাইক ব্যবহার করুন।',6000);mic.disabled=true}
     else say('আবার চাপুন')});
 });
 
@@ -612,6 +618,125 @@ function webSpeech(){
     onPartial(f){cb.p=f},onFinal(f){cb.f=f},onState(f){cb.s=f}
   };
 }
+// ---------- Gemini AI voice engine: records your voice and turns it into text with Google's AI ----------
+const G_MODELS=['gemini-3.5-transcribe','gemini-3.5-flash','gemini-3.6-flash'];
+let gLastErr='';
+function geminiRec(){
+  if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia||!window.MediaRecorder)return null;
+  const MIME=['audio/webm;codecs=opus','audio/webm','audio/ogg;codecs=opus','audio/mp4'].find(m=>{try{return MediaRecorder.isTypeSupported(m)}catch(e){return false}})||'';
+  let cb={p(){},f(){},s(){}},stream=null,ac=null,an=null,buf=null,rec=null,want=false,loop=null,
+      chunkStart=0,lastVoice=0,voiceMs=0,seq=0,nextOut=0,done={},inflight=0,floor=0.008,t0=0,ctxTail='',waiters=[];
+  let mi=Math.max(0,G_MODELS.indexOf(prefs.gModel||G_MODELS[0]));
+  const sleep=ms=>new Promise(r=>setTimeout(r,ms));
+  const mmss=ms=>{const s=Math.floor(ms/1000);return (Math.floor(s/60)+':'+String(s%60).padStart(2,'0')).replace(/\d/g,d=>'০১২৩৪৫৬৭৮৯'[d])};
+  function status(){
+    if(!want&&!inflight){cb.p({text:''});return}
+    if(!want&&inflight){setSv('লেখা হচ্ছে… ('+inflight.toLocaleString('bn-BD')+' অংশ বাকি)');return}
+    const parts=[];
+    if(want)parts.push('● রেকর্ড হচ্ছে '+mmss(Date.now()-t0));
+    if(inflight)parts.push('লেখা হচ্ছে… ('+inflight.toLocaleString('bn-BD')+')');
+    cb.p({text:parts.join('   ')});
+  }
+  function newRec(){
+    const r=new MediaRecorder(stream,MIME?{mimeType:MIME,audioBitsPerSecond:32000}:{});
+    const parts=[];r.ondataavailable=e=>{if(e.data&&e.data.size)parts.push(e.data)};
+    r._parts=parts;r.start();chunkStart=Date.now();voiceMs=0;return r;
+  }
+  // close the current piece of audio and start a new one right away (no gap: same microphone stream)
+  function cut(keep){
+    const old=rec,v=voiceMs,n=keep?seq++:-1;
+    rec=want?newRec():null;
+    old.onstop=()=>{
+      if(n<0)return;
+      const blob=new Blob(old._parts,{type:(old.mimeType||MIME||'audio/webm').split(';')[0]});
+      if(v<350||blob.size<1500){finish(n,'');return}   // too little voice: skip, AI may invent text from silence
+      send(n,blob);
+    };
+    try{old.stop()}catch(e){if(n>=0)finish(n,'')}
+  }
+  function finish(n,text){
+    done[n]=text;
+    while(nextOut in done){const t=done[nextOut];delete done[nextOut];nextOut++;if(t){cb.f({text:t});ctxTail=(ctxTail+' '+t).slice(-400)}}
+    if(!inflight&&nextOut>=seq){waiters.splice(0).forEach(f=>f())}
+    status();
+  }
+  function b64(blob){return new Promise((res,rej)=>{const fr=new FileReader();fr.onload=()=>res(String(fr.result).split(',')[1]);fr.onerror=rej;fr.readAsDataURL(blob)})}
+  async function call(model,data,mime){
+    const lang=prefs.lang||'bn-BD';
+    const isT=/transcribe/.test(model);
+    const prompt='এই অডিওতে যা বলা হয়েছে হুবহু লিখে দাও। কথা মূলত বাংলায় (বাংলাদেশ), মাঝে ইংরেজি শব্দ থাকতে পারে। বাংলা শব্দ বাংলা অক্ষরে লিখবে, ইংরেজি শব্দ (নাম, ব্র্যান্ড, টেক শব্দ) ইংরেজিতে। বুঝে দাঁড়ি-কমা দেবে। কিছু বাদ দেবে না, নিজে থেকে কিছু যোগ করবে না, অনুবাদ করবে না। শুধু লেখাটা দেবে, অন্য কোনো কথা না। অডিওতে কোনো কথা না থাকলে কিছুই লিখবে না।'+(ctxTail?'\nআগের অংশ (প্রসঙ্গ বোঝার জন্য, আবার লিখবে না): '+ctxTail.slice(-200):'');
+    const body=isT
+      ?{contents:[{parts:[{inlineData:{mimeType:mime,data}}]}],generationConfig:{audioTranscriptionConfig:{languageCodes:/^bn/.test(lang)?[lang,'en-US']:[lang],mode:'SMART'}}}
+      :{contents:[{parts:[{text:prompt},{inlineData:{mimeType:mime,data}}]}],generationConfig:{temperature:0}};
+    const res=await fetch('https://generativelanguage.googleapis.com/v1beta/models/'+model+':generateContent',{method:'POST',headers:{'Content-Type':'application/json','x-goog-api-key':prefs.gkey},body:JSON.stringify(body)});
+    const j=await res.json().catch(()=>({}));
+    if(!res.ok){const m=(j.error&&j.error.message)||('HTTP '+res.status);const e=new Error(m);e.status=res.status;throw e}
+    const c=j.candidates&&j.candidates[0];
+    return ((c&&c.content&&c.content.parts)||[]).map(p=>p.text||'').join('').replace(/\s+/g,' ').trim();
+  }
+  async function send(n,blob){
+    inflight++;status();
+    let text='';
+    try{
+      const data=await b64(blob),mime=blob.type||'audio/webm';
+      for(let attempt=0;attempt<6;attempt++){
+        try{text=await call(G_MODELS[mi],data,mime);gLastErr='';break}
+        catch(e){
+          gLastErr=G_MODELS[mi]+': '+e.message;
+          const s=e.status||0,msg=String(e.message||'');
+          if(s===401||s===403&&/key|API_KEY|permission denied|unregistered/i.test(msg)&&!/model/i.test(msg)){say('Gemini API key কাজ করছে না — ⋮ সেটিংসে key ঠিক করুন',7000);break}
+          // this model isn't available for your key: move to the next one
+          if((s===404||s===400||s===403||(s===429&&/free|quota.*limit: ?0|not available/i.test(msg)))&&mi<G_MODELS.length-1){mi++;prefs.gModel=G_MODELS[mi];savePrefs();attempt--;continue}
+          await sleep(1200*(attempt+1));    // busy or network: wait and try again
+        }
+      }
+      if(!text&&gLastErr)say('একটা অংশ লেখা যায়নি: '+gLastErr.slice(0,90),6000);
+    }catch(e){gLastErr=String(e)}
+    inflight--;finish(n,text);
+  }
+  function tick(){
+    if(!want)return;
+    an.getFloatTimeDomainData(buf);
+    let sum=0;for(let i=0;i<buf.length;i++)sum+=buf[i]*buf[i];
+    const rms=Math.sqrt(sum/buf.length),now=Date.now();
+    const voice=rms>Math.max(0.012,floor*3);
+    if(voice){voiceMs+=60;lastVoice=now}else{floor=floor*0.97+rms*0.03}
+    const dur=now-chunkStart,quiet=now-lastVoice;
+    if(voiceMs>=400&&quiet>=650&&dur>=2500)cut(true);        // you paused after speaking: send this piece
+    else if(dur>=25000&&quiet>=200)cut(true);                 // long talk: cut at the next tiny gap
+    else if(dur>=35000)cut(true);                             // never stops: cut anyway
+    else if(voiceMs<150&&dur>=15000)cut(false);               // only silence: throw away
+    if(now%1000<60)status();
+  }
+  return{
+    engine:'gemini',
+    async start(){
+      if(!prefs.gkey)return Promise.reject({code:'nokey'});
+      want=true;t0=Date.now();
+      try{
+        stream=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true,autoGainControl:true,channelCount:1}});
+      }catch(e){want=false;cb.s({state:'idle',reason:e&&e.name==='NotAllowedError'?'not_granted':'stopped'});return Promise.reject({code:'not_granted'})}
+      ac=new (window.AudioContext||window.webkitAudioContext)();
+      const src=ac.createMediaStreamSource(stream);an=ac.createAnalyser();an.fftSize=2048;buf=new Float32Array(an.fftSize);src.connect(an);
+      lastVoice=Date.now();rec=newRec();
+      clearInterval(loop);loop=setInterval(tick,60);
+      cb.s({state:'listening'});status();
+    },
+    async stop(){
+      if(!want)return;
+      want=false;clearInterval(loop);
+      if(rec)cut(true);
+      setTimeout(()=>{try{stream&&stream.getTracks().forEach(t=>t.stop())}catch(e){}try{ac&&ac.close()}catch(e){}},400);
+      cb.s({state:'idle',reason:'stopped'});status();
+    },
+    // resolves when every recorded piece has been written into the note
+    idle(){return(!inflight&&nextOut>=seq)?Promise.resolve():new Promise(r=>waiters.push(r))},
+    busy(){return inflight>0||nextOut<seq},
+    onPartial(f){cb.p=f},onFinal(f){cb.f=f},onState(f){cb.s=f}
+  };
+}
+document.addEventListener('visibilitychange',()=>{if(document.hidden&&D&&D.engine==='gemini'&&listening)D.stop()});
+
 function wire(d){
   D=d;mic.disabled=false;
   if(!d){ml.textContent='এই ব্রাউজারে ভয়েস নেই — Chrome-এ খুলুন';return}
@@ -628,7 +753,7 @@ function wire(d){
 
 
 // ---------- settings ----------
-const PK='qvn_prefs';let prefs={k:1,lang:'bn-BD',glass:1};
+const PK='qvn_prefs';let prefs={k:1,lang:'bn-BD',glass:1,engine:'chrome',gkey:''};
 try{Object.assign(prefs,JSON.parse(localStorage.getItem(PK)||'{}'))}catch(e){}
 if(prefs.v!==3){prefs.lang='bn-BD';prefs.v=3;try{localStorage.setItem(PK,JSON.stringify(prefs))}catch(e){}}
 const savePrefs=()=>{try{localStorage.setItem(PK,JSON.stringify(prefs))}catch(e){}};
@@ -637,11 +762,22 @@ function applyPrefs(){
   document.querySelectorAll('#segK button').forEach(b=>b.classList.toggle('on',+b.dataset.k===+prefs.k));
   document.querySelectorAll('#segL button').forEach(b=>b.classList.toggle('on',b.dataset.l===prefs.lang));
   document.querySelectorAll('#segG button').forEach(b=>b.classList.toggle('on',+b.dataset.g===+prefs.glass));
+  document.querySelectorAll('#segE button').forEach(b=>b.classList.toggle('on',b.dataset.e===prefs.engine));
+  const ks=document.getElementById('keyStat');if(ks)ks.textContent=prefs.gkey?('key সেভ আছে (…'+prefs.gkey.slice(-4)+')'+(prefs.gModel?' · মডেল: '+prefs.gModel:'')+(gLastErr?' · শেষ সমস্যা: '+gLastErr.slice(0,80):'')):'এখনো key দেওয়া হয়নি';
 }
 $('segK').onclick=e=>{const b=e.target.closest('button');if(!b)return;prefs.k=+b.dataset.k;savePrefs();applyPrefs();grow()};
 $('segL').onclick=e=>{const b=e.target.closest('button');if(!b)return;prefs.lang=b.dataset.l;savePrefs();applyPrefs()};
 $('segG').onclick=e=>{const b=e.target.closest('button');if(!b)return;prefs.glass=+b.dataset.g;savePrefs();applyPrefs();prefs.glass?LG.init():LG.off()};
-$('menuBtn').onclick=()=>{$('langRow').hidden=!usingWebSpeech;applyPrefs();sheet('setS')};
+$('menuBtn').onclick=()=>{$('langRow').hidden=!usingWebSpeech;$('engRow').hidden=!usingWebSpeech;applyPrefs();sheet('setS')};
+function pickEngine(){
+  if(!usingWebSpeech)return;
+  if(listening&&D)D.stop();
+  const g=prefs.engine==='gemini'&&prefs.gkey?geminiRec():null;
+  wire(g||webSpeech());
+}
+$('segE').onclick=e=>{const b=e.target.closest('button');if(!b)return;prefs.engine=b.dataset.e;savePrefs();applyPrefs();pickEngine();
+  if(prefs.engine==='gemini'&&!prefs.gkey)say('নিচে Gemini API key দিন, তারপর Gemini চালু হবে',5000)};
+$('keyForm').addEventListener('submit',e=>{e.preventDefault();const v=$('gkey').value.trim();if(!v)return;prefs.gkey=v;prefs.engine='gemini';delete prefs.gModel;gLastErr='';savePrefs();$('gkey').value='';applyPrefs();pickEngine();say('Gemini চালু হয়েছে ✓',4000)});
 $('setFold').onclick=()=>{renderFolders();sheet('fS')};
 $('setExp').onclick=async()=>{
   if(!notes.length){say('কোনো নোট নেই');return}
@@ -663,7 +799,7 @@ try{$('today').textContent=new Date().toLocaleDateString('bn-BD',{weekday:'long'
 applyPrefs();renderAll();grow();LG.init();
 (async()=>{
   const C=window.claude;
-  if(!C||!C.use){loadLocal();usingWebSpeech=true;wire(webSpeech());
+  if(!C||!C.use){loadLocal();usingWebSpeech=true;pickEngine();
     if('serviceWorker' in navigator&&(location.protocol==='https:'||location.hostname==='localhost'))navigator.serviceWorker.register('sw.js').catch(()=>{});
     return}
   C.use('dictation').then(d=>wire(d)).catch(()=>{mic.disabled=false});
