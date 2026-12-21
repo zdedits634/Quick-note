@@ -203,6 +203,8 @@ header h1 em{font-style:normal;color:var(--neon);text-shadow:0 0 22px rgba(166,2
 .seg{display:flex;gap:6px;background:rgba(255,255,255,.05);padding:4px;border-radius:999px}
 .seg button{flex:1;min-height:46px;border-radius:999px;font-size:16px;font-weight:600;color:var(--mute)}
 .seg button.on{background:var(--neon);color:#0a1405}
+.hp{font-size:18px;line-height:1.6;color:#dfe4df;margin:6px 0 10px;padding-inline-start:4px}
+ol.hp{padding-inline-start:24px}ol.hp li{margin-bottom:6px}
 .about{color:var(--dim);font-size:15px;text-align:center;margin:14px 0 0}
 </style>
 <div class="back" id="back" hidden></div>
@@ -226,6 +228,19 @@ header h1 em{font-style:normal;color:var(--neon);text-shadow:0 0 22px rgba(166,2
 <button class="row red" id="setWipe"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/></svg><span id="wipeTx">সব নোট মুছে ফেলুন</span></button>
 <p class="about">কুইক ভয়েস নোট · সংস্করণ ১.১</p>
 <button class="btn close" data-close>বন্ধ করুন</button>
+</div>
+<div class="sheet lg" data-lg="30,30,50" id="helpS" hidden role="dialog" aria-label="বাংলা ভয়েস ঠিক করুন">
+<div class="grab"></div>
+<h3>বাংলা ইংরেজি অক্ষরে আসছে?</h3>
+<p class="hp">আপনার ফোনের ভয়েস সার্ভিস এখন বাংলা ধরছে না। একবার এটা ঠিক করলেই হবে:</p>
+<ol class="hp">
+<li>ফোনের <b>Settings</b> → <b>General management</b> → <b>Keyboard list and default</b>।</li>
+<li>সেখানে <b>Google Voice Typing</b> চালু করুন, আর <b>Samsung voice input</b> বন্ধ করুন।</li>
+<li>Google Voice Typing-এর সেটিংসে <b>Languages</b>-এ গিয়ে <b>বাংলা (বাংলাদেশ)</b> যোগ করুন।</li>
+<li>অ্যাপ বন্ধ করে আবার খুলুন।</li>
+</ol>
+<p class="hp">তারপরও না হলে ⋮ সেটিংস থেকে ভাষা <b>বাংলা (ভারত)</b> করে দেখুন।</p>
+<button class="btn close" data-close>বুঝেছি</button>
 </div>
 <div class="sheet lg" data-lg="30,30,50" id="fS" hidden role="dialog" aria-label="ফোল্ডার">
 <div class="grab"></div>
@@ -298,7 +313,7 @@ function append(s){
   s=(s||'').trim();if(!s)return;
   const v=t.value;
   t.value=v+(v&&!/\s$/.test(v)?' ':'')+s;
-  keepDraft();renderEditor();grow();schedule(800);
+  keepDraft();renderEditor();grow();t.scrollTop=t.scrollHeight;schedule(800);
 }
 
 // ---------- auto folder ----------
@@ -525,14 +540,16 @@ const LG=(()=>{
 // ---------- Chrome's own Bangla speech (used outside Claude) ----------
 function webSpeech(){
   const SR=window.SpeechRecognition||window.webkitSpeechRecognition;if(!SR)return null;
-  let r=null,want=false,cb={p(){},f(){},s(){}},sent='',lastF='',lastT=0,starting=false;
+  let r=null,want=false,cb={p(){},f(){},s(){}},sent='',lastF='',lastT=0,starting=false,lastEv=0,dog=null,warned=false;
+  const kick=()=>{lastEv=Date.now()};
   const norm=x=>(x||'').replace(/\s+/g,' ').trim();
   function make(){
     const me=new SR();r=me;sent='';
-    me.lang=prefs.lang||'bn-BD';me.continuous=true;me.interimResults=true;me.maxAlternatives=1;
-    me.onstart=()=>{starting=false;cb.s({state:'listening'})};
+    me.lang=prefs.lang||'bn-BD';me.continuous=false;me.interimResults=true;me.maxAlternatives=1;
+    me.onstart=()=>{starting=false;kick();cb.s({state:'listening'})};
+    me.onaudiostart=kick;me.onspeechstart=kick;me.onsoundstart=kick;
     me.onresult=e=>{
-      if(me!==r)return;
+      if(me!==r)return;kick();
       // collect finals; Android Chrome sometimes repeats the whole text in each final
       const fin=[];let interim='';
       for(let i=0;i<e.results.length;i++){const x=e.results[i],tx=norm(x[0].transcript);if(x.isFinal)fin.push(tx);else interim+=' '+tx}
@@ -541,6 +558,7 @@ function webSpeech(){
       let add='';
       if(full.startsWith(sent))add=norm(full.slice(sent.length));
       else if(!sent.startsWith(full))add=full; // new text that doesn't continue what we sent
+      if(add&&/^bn/.test(me.lang)&&!warned&&!/[\u0980-\u09FF]/.test(add)&&/[A-Za-z]{2}/.test(add)){warned=true;bnHelp()}
       if(add){const now=Date.now();if(!(add===lastF&&now-lastT<2500)){cb.f({text:add});lastF=add;lastT=now}sent=full}
       cb.p({text:norm(interim)});
     };
@@ -553,15 +571,19 @@ function webSpeech(){
   }
   document.addEventListener('visibilitychange',()=>{if(document.hidden&&want){want=false;try{r&&r.stop()}catch(e){}}});
   return{
-    start(){if(starting)return Promise.resolve();want=true;starting=true;try{make();r.start();return Promise.resolve()}catch(e){want=false;starting=false;return Promise.reject({code:'error'})}},
-    stop(){want=false;try{r&&r.stop()}catch(e){}return new Promise(res=>setTimeout(res,400))},
+    start(){if(starting)return Promise.resolve();want=true;starting=true;kick();
+      clearInterval(dog);dog=setInterval(()=>{ // Android sometimes freezes mid-session: restart it quietly
+        if(!want){clearInterval(dog);return}
+        if(Date.now()-lastEv>8000){kick();const old=r;try{make();old&&old.abort&&old.abort();r.start()}catch(e){}}
+      },2000);try{make();r.start();return Promise.resolve()}catch(e){want=false;starting=false;return Promise.reject({code:'error'})}},
+    stop(){want=false;clearInterval(dog);try{r&&r.stop()}catch(e){}return new Promise(res=>setTimeout(res,400))},
     onPartial(f){cb.p=f},onFinal(f){cb.f=f},onState(f){cb.s=f}
   };
 }
 function wire(d){
   D=d;mic.disabled=false;
   if(!d){ml.textContent='এই ব্রাউজারে ভয়েস নেই — Chrome-এ খুলুন';return}
-  d.onPartial(({text})=>{live.textContent=text||''});
+  d.onPartial(({text})=>{live.textContent=text||'';if(text)t.scrollTop=t.scrollHeight});
   d.onFinal(({text})=>{live.textContent='';append(text)});
   d.onState(({state,reason})=>{
     const was=listening;setMic(state==='listening');
@@ -601,6 +623,8 @@ $('setWipe').onclick=()=>{
   b.classList.remove('sure');$('wipeTx').textContent='সব নোট মুছে ফেলুন';
 };
 let usingWebSpeech=false;
+function bnHelp(){sheet('helpS')}
+
 
 try{$('today').textContent=new Date().toLocaleDateString('bn-BD',{weekday:'long',day:'numeric',month:'long'})}catch(e){}
 applyPrefs();renderAll();grow();LG.init();
