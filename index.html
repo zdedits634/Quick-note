@@ -226,7 +226,7 @@ ol.hp{padding-inline-start:24px}ol.hp li{margin-bottom:6px}
 <button class="row" id="setFold"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg>ফোল্ডার যোগ বা সরান</button>
 <button class="row" id="setExp"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V5a2 2 0 0 1 2-2h8"/></svg>সব নোট একসাথে কপি করুন</button>
 <button class="row red" id="setWipe"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/></svg><span id="wipeTx">সব নোট মুছে ফেলুন</span></button>
-<p class="about">কুইক ভয়েস নোট · সংস্করণ ১.৪</p>
+<p class="about">কুইক ভয়েস নোট · সংস্করণ ১.৫</p>
 <button class="btn close" data-close>বন্ধ করুন</button>
 </div>
 <div class="sheet lg" data-lg="30,30,50" id="helpS" hidden role="dialog" aria-label="বাংলা ভয়েস ঠিক করুন">
@@ -306,14 +306,15 @@ async function persist(){
   return n;
 }
 t.addEventListener('input',()=>{keepDraft();hideUndo();renderEditor();schedule();grow()});
-function grow(){if(t.clientWidth<80){requestAnimationFrame(grow);return}t.style.height='auto';t.style.height=Math.min(Math.max(130,t.scrollHeight),Math.round(innerHeight*.55))+'px'}
+function grow(){if(t.clientWidth<80){requestAnimationFrame(grow);return}t.style.height='auto';t.style.height=Math.min(Math.max(130,t.scrollHeight),Math.max(220,Math.round(innerHeight*.36)))+'px'}
 addEventListener('resize',()=>grow());document.fonts&&document.fonts.ready.then(()=>grow());addEventListener('pageshow',()=>grow());document.addEventListener('visibilitychange',()=>{if(!document.hidden)grow()});
 
 function append(s){
   s=(s||'').trim();if(!s)return;
+  const nearEnd=listening||t.scrollHeight-t.scrollTop-t.clientHeight<60;
   const v=t.value;
   t.value=v+(v&&!/\s$/.test(v)?' ':'')+s;
-  keepDraft();renderEditor();grow();t.scrollTop=t.scrollHeight;schedule(800);
+  keepDraft();renderEditor();grow();if(nearEnd)t.scrollTop=t.scrollHeight;schedule(800);
 }
 
 // ---------- auto folder ----------
@@ -538,29 +539,44 @@ const LG=(()=>{
 })();
 
 // ---------- Chrome's own Bangla speech (used outside Claude) ----------
+function newPart(prev,tx){
+  if(!prev)return tx;if(tx===prev)return '';
+  const a=prev.split(' '),b=tx.split(' ');let k=0;
+  while(k<a.length&&k<b.length&&a[k]===b[k])k++;
+  if(k===0)return tx;                       // completely new sentence
+  if(k>=Math.ceil(a.length*.6))return b.slice(k).join(' '); // same sentence, grown
+  return tx;
+}
 function webSpeech(){
   const SR=window.SpeechRecognition||window.webkitSpeechRecognition;if(!SR)return null;
-  let r=null,want=false,cb={p(){},f(){},s(){}},sent='',lastF='',lastT=0,starting=false,lastEv=0,dog=null,warned=false,startedAt=0,speechAt=0;
+  let r=null,want=false,cb={p(){},f(){},s(){}},done=new Map(),maxLen=0,lastFin='',starting=false,lastEv=0,dog=null,warned=false,startedAt=0,speechAt=0;
   const kick=()=>{lastEv=Date.now()};
   const norm=x=>(x||'').replace(/\s+/g,' ').trim();
   function make(){
-    const me=new SR();r=me;sent='';startedAt=Date.now();speechAt=0;
+    const me=new SR();r=me;done=new Map();maxLen=0;lastFin='';startedAt=Date.now();speechAt=0;
     me.lang=prefs.lang||'bn-BD';me.continuous=true;me.interimResults=true;me.maxAlternatives=1;
     me.onstart=()=>{starting=false;startedAt=0;kick();cb.s({state:'listening'})};
     me.onaudiostart=kick;me.onsoundstart=kick;
     me.onspeechstart=()=>{kick();if(!speechAt)speechAt=Date.now()};
     me.onresult=e=>{
       if(me!==r)return;kick();speechAt=0;
-      // collect finals; Android Chrome sometimes repeats the whole text in each final
-      const fin=[];let interim='';
-      for(let i=0;i<e.results.length;i++){const x=e.results[i],tx=norm(x[0].transcript);if(x.isFinal)fin.push(tx);else interim+=' '+tx}
-      let cumulative=fin.length>1&&fin.every((t,k)=>k===0||t.startsWith(fin[k-1]));
-      const full=norm(cumulative?fin[fin.length-1]:fin.join(' '));
-      let add='';
-      if(full.startsWith(sent))add=norm(full.slice(sent.length));
-      else if(!sent.startsWith(full))add=full; // new text that doesn't continue what we sent
-      if(add&&/^bn/.test(me.lang)&&!warned&&!/[\u0980-\u09FF]/.test(add)&&/[A-Za-z]{2}/.test(add)){warned=true;bnHelp()}
-      if(add){const now=Date.now();if(!(add===lastF&&now-lastT<2500)){cb.f({text:add});lastF=add;lastT=now}sent=full}
+      // a shorter list than before means the phone restarted its list: start counting again
+      if(e.results.length<maxLen)done=new Map();
+      maxLen=e.results.length;
+      let interim='';
+      for(let i=e.resultIndex;i<e.results.length;i++){
+        const x=e.results[i],tx=norm(x[0].transcript);
+        if(!x.isFinal){interim+=' '+tx;continue}
+        if(!tx)continue;
+        // a result we already took can come back longer (Android): keep only the new words
+        const prev=done.has(i)?done.get(i):lastFin;
+        done.set(i,tx);
+        const add=newPart(prev,tx);
+        lastFin=tx;
+        if(!add)continue;
+        if(/^bn/.test(me.lang)&&!warned&&!/[\u0980-\u09FF]/.test(add)&&/[A-Za-z]{2}/.test(add)){warned=true;bnHelp()}
+        cb.f({text:add});
+      }
       cb.p({text:norm(interim)});
     };
     me.onerror=e=>{if(me!==r)return;
